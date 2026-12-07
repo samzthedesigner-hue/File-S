@@ -28,6 +28,8 @@ import com.samzthedesigner.officesuite.storage.StorageEntry;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,6 +38,8 @@ public class FileManagerActivity extends Activity {
     private static final int REQUEST_TREE = 4101;
     private static final String PREFS = "file_manager";
     private static final String KEY_TREE = "tree_uri";
+    private static final String KEY_FAVOURITES = "favourite_uris";
+    private static final String KEY_RECENTS = "recent_uris";
 
     private Uri treeUri;
     private Uri currentUri;
@@ -82,6 +86,8 @@ public class FileManagerActivity extends Activity {
         });
 
         findViewById(R.id.chooseFolderButton).setOnClickListener(v -> chooseFolder());
+        findViewById(R.id.favouritesButton).setOnClickListener(v -> showSavedLocations(true));
+        findViewById(R.id.recentButton).setOnClickListener(v -> showSavedLocations(false));
         findViewById(R.id.upFolderButton).setOnClickListener(v -> goUp());
         findViewById(R.id.newFolderButton).setOnClickListener(v -> promptNewFolder());
         findViewById(R.id.pasteButton).setOnClickListener(v -> pasteClipboard());
@@ -385,6 +391,7 @@ public class FileManagerActivity extends Activity {
     }
 
     private void openEntry(StorageEntry entry) {
+        rememberRecent(entry.getUri());
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(entry.getUri(),
                 entry.getMimeType() == null ? "*/*" : entry.getMimeType());
@@ -410,20 +417,67 @@ public class FileManagerActivity extends Activity {
     }
 
     private void showEntryActions(StorageEntry entry) {
-        String[] actions = {"Details", "Copy", "Cut / Move", "Rename", "Delete"};
+        String[] actions = {"Details", "Add to favourites", "Copy", "Cut / Move", "Rename", "Delete"};
         new AlertDialog.Builder(this).setTitle(entry.getName()).setItems(actions, (dialog, which) -> {
             if (which == 0) showEntryDetails(entry);
-            else if (which == 1 || which == 2) {
+            else if (which == 1) toggleFavourite(entry);
+            else if (which == 2 || which == 3) {
                 clipboardUri = entry.getUri();
                 clipboardParentUri = currentUri;
-                clipboardMove = which == 2;
+                clipboardMove = which == 3;
                 clipboardDirectory = entry.isDirectory();
                 Toast.makeText(this, which == 1 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
                         Toast.LENGTH_LONG).show();
-            } else if (which == 3) promptRename(entry);
+            } else if (which == 4) promptRename(entry);
             else confirmDelete(entry);
         }).show();
+    }
+
+
+    private void toggleFavourite(StorageEntry entry) {
+        Set<String> saved = new LinkedHashSet<>(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(KEY_FAVOURITES, new LinkedHashSet<>()));
+        String key = entry.getUri().toString();
+        boolean removed = saved.remove(key);
+        if (!removed) saved.add(key);
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet(KEY_FAVOURITES, saved).apply();
+        Toast.makeText(this, removed ? "Removed from favourites." : "Added to favourites.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void rememberRecent(Uri uri) {
+        Set<String> recent = new LinkedHashSet<>(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(KEY_RECENTS, new LinkedHashSet<>()));
+        String key = uri.toString();
+        recent.remove(key);
+        recent.add(key);
+        while (recent.size() > 30) recent.remove(recent.iterator().next());
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet(KEY_RECENTS, recent).apply();
+    }
+
+    private void showSavedLocations(boolean favourites) {
+        Set<String> stored = getSharedPreferences(PREFS, MODE_PRIVATE).getStringSet(
+                favourites ? KEY_FAVOURITES : KEY_RECENTS, new LinkedHashSet<>());
+        List<String> uris = new ArrayList<>(stored);
+        if (!favourites) java.util.Collections.reverse(uris);
+        if (uris.isEmpty()) { showError(favourites ? "No favourites saved yet." : "No recently opened files yet."); return; }
+        String[] labels = new String[uris.size()];
+        for (int i = 0; i < uris.size(); i++) labels[i] = SafStorage.displayName(this, Uri.parse(uris.get(i)));
+        new AlertDialog.Builder(this).setTitle(favourites ? "Favourites" : "Recent files")
+                .setItems(labels, (dialog, which) -> openSavedUri(Uri.parse(uris.get(which))))
+                .setNegativeButton("Close", null).show();
+    }
+
+    private void openSavedUri(Uri uri) {
+        String mime = getContentResolver().getType(uri);
+        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+            currentUri = uri; parents.clear(); loadFolder(); return;
+        }
+        rememberRecent(uri);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, mime == null ? "*/*" : mime);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(intent); } catch (Exception e) { showError("No installed application can open this file."); }
     }
 
     private void pasteClipboard() {
