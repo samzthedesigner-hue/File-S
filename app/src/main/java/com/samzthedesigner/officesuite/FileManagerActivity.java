@@ -38,7 +38,7 @@ public class FileManagerActivity extends Activity {
 
     private Uri treeUri;
     private Uri currentUri;
-    private Uri clipboardUri;
+    private Uri clipboardUri;\n    private Uri clipboardParentUri;
     private boolean clipboardMove;\n    private boolean clipboardDirectory;
     private final ArrayDeque<Uri> parents = new ArrayDeque<>();
     private LinearLayout fileList;
@@ -214,7 +214,7 @@ public class FileManagerActivity extends Activity {
         String[] actions = {"Copy", "Cut / Move", "Rename", "Delete"};
         new AlertDialog.Builder(this).setTitle(entry.getName()).setItems(actions, (dialog, which) -> {
             if (which == 0 || which == 1) {
-                clipboardUri = entry.getUri();
+                clipboardUri = entry.getUri();\n                clipboardParentUri = currentUri;
                 clipboardMove = which == 1;\n                clipboardDirectory = entry.isDirectory();
                 Toast.makeText(this, which == 0 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
@@ -257,7 +257,7 @@ public class FileManagerActivity extends Activity {
         fileExecutor.execute(() -> {
             Exception failure = null;
             try {
-                SafStorage.copy(this, treeUri, source, treeUri, destination, move);
+                SafStorage.copy(this, treeUri, source, clipboardParentUri, treeUri, destination, move);
             } catch (Exception e) {
                 failure = e;
             }
@@ -267,7 +267,7 @@ public class FileManagerActivity extends Activity {
                 progress.dismiss();
                 findViewById(R.id.pasteButton).setEnabled(true);
                 if (result == null) {
-                    clipboardUri = null;
+                    clipboardUri = null;\n                    clipboardParentUri = null;
                     clipboardMove = false;\n                    clipboardDirectory = false;
                     loadFolder();
                     Toast.makeText(this, move ? "Move completed." : "Copy completed.",
