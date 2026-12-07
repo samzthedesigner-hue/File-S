@@ -42,16 +42,27 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Sign release APK for CI distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/ci-release.jks"
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass "temporary-ci-password" -keypass "temporary-ci-password" -alias ci-release -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI Release, OU=Build, O=File-S, L=Unknown, S=Unknown, C=US"
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:temporary-ci-password --key-pass pass:temporary-ci-password --out app/build/outputs/apk/release/File-S-release.apk "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/File-S-release.apk
+          sha256sum app/build/outputs/apk/release/File-S-release.apk
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Upload debug APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: office-suite-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: office-suite-release-apk
+          path: app/build/outputs/apk/release/File-S-release.apk
           if-no-files-found: error
           retention-days: 14
