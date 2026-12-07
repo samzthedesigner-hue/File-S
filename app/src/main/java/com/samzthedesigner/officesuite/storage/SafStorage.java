@@ -1,13 +1,14 @@
 package com.samzthedesigner.officesuite.storage;
 
 import android.content.ContentResolver;
-import android.content.ContentUris;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -20,7 +21,6 @@ public final class SafStorage {
         ContentResolver resolver = context.getContentResolver();
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(directoryUri));
-
         String[] projection = {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -28,17 +28,14 @@ public final class SafStorage {
                 DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED
         };
-
         List<StorageEntry> entries = new ArrayList<>();
         try (Cursor cursor = resolver.query(childrenUri, projection, null, null, null)) {
             if (cursor == null) return entries;
-
             int idIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
             int nameIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
             int mimeIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE);
             int sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
             int modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
-
             while (cursor.moveToNext()) {
                 String id = cursor.getString(idIndex);
                 String name = cursor.getString(nameIndex);
@@ -53,17 +50,29 @@ public final class SafStorage {
         } catch (Exception ignored) {
             return Collections.emptyList();
         }
-
-        Collections.sort(entries, Comparator
-                .comparing(StorageEntry::isDirectory).reversed()
-                .thenComparing(StorageEntry::getName, String.CASE_INSENSITIVE_ORDER));
+        sort(entries, "Name");
         return entries;
     }
 
+    public static void sort(List<StorageEntry> entries, String mode) {
+        Comparator<StorageEntry> comparator;
+        if ("Size".equals(mode)) {
+            comparator = Comparator.comparingLong(StorageEntry::getSize);
+        } else if ("Date".equals(mode)) {
+            comparator = Comparator.comparingLong(StorageEntry::getModified).reversed();
+        } else if ("Type".equals(mode)) {
+            comparator = Comparator.comparing(e -> e.isDirectory() ? "folder" : safe(e.getMimeType()));
+        } else {
+            comparator = Comparator.comparing(StorageEntry::getName, String.CASE_INSENSITIVE_ORDER);
+        }
+        entries.sort(Comparator.comparing(StorageEntry::isDirectory).reversed().thenComparing(comparator));
+    }
+
+    private static String safe(String value) { return value == null ? "" : value; }
+
     public static Uri createFolder(Context context, Uri treeUri, Uri parentUri, String name)
             throws Exception {
-        return DocumentsContract.createDocument(
-                context.getContentResolver(), parentUri,
+        return DocumentsContract.createDocument(context.getContentResolver(), parentUri,
                 DocumentsContract.Document.MIME_TYPE_DIR, name);
     }
 
@@ -73,6 +82,60 @@ public final class SafStorage {
 
     public static boolean delete(Context context, Uri documentUri) throws Exception {
         return DocumentsContract.deleteDocument(context.getContentResolver(), documentUri);
+    }
+
+    public static Uri copy(Context context, Uri sourceTree, Uri sourceUri,
+                           Uri destinationTree, Uri destinationDirectory, boolean move) throws Exception {
+        Uri copied = copyRecursive(context, sourceTree, sourceUri, destinationTree, destinationDirectory);
+        if (move && copied != null) {
+            if (!delete(context, sourceUri)) {
+                throw new IllegalStateException("Copied successfully, but the original could not be removed.");
+            }
+        }
+        return copied;
+    }
+
+    private static Uri copyRecursive(Context context, Uri sourceTree, Uri sourceUri,
+                                     Uri destinationTree, Uri destinationDirectory) throws Exception {
+        String name = displayName(context, sourceUri);
+        String mime = queryMime(context, sourceUri);
+        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+            Uri newDirectory = DocumentsContract.createDocument(context.getContentResolver(),
+                    destinationDirectory, DocumentsContract.Document.MIME_TYPE_DIR, name);
+            if (newDirectory == null) throw new IllegalStateException("Could not create destination folder.");
+            for (StorageEntry child : listChildren(context, sourceTree, sourceUri)) {
+                copyRecursive(context, sourceTree, child.getUri(), destinationTree, newDirectory);
+            }
+            return newDirectory;
+        }
+
+        Uri destination = DocumentsContract.createDocument(context.getContentResolver(),
+                destinationDirectory, mime == null ? "application/octet-stream" : mime, name);
+        if (destination == null) throw new IllegalStateException("Could not create destination file.");
+        try (InputStream input = context.getContentResolver().openInputStream(sourceUri);
+             OutputStream output = context.getContentResolver().openOutputStream(destination, "w")) {
+            if (input == null || output == null) throw new IllegalStateException("Storage provider did not open the file.");
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            output.flush();
+        } catch (Exception e) {
+            try { DocumentsContract.deleteDocument(context.getContentResolver(), destination); }
+            catch (Exception ignored) { }
+            throw e;
+        }
+        return destination;
+    }
+
+    private static String queryMime(Context context, Uri uri) {
+        try (Cursor cursor = context.getContentResolver().query(uri,
+                new String[]{DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+                if (index >= 0) return cursor.getString(index);
+            }
+        } catch (Exception ignored) { }
+        return context.getContentResolver().getType(uri);
     }
 
     public static String displayName(Context context, Uri uri) {
