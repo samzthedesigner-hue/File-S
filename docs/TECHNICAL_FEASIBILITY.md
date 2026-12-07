@@ -75,6 +75,13 @@ Before a dependency is added to the application, record:
 9. Required notices, source-offer, relinking, or source-disclosure obligations.
 10. Proof-of-concept test results against representative files.
 
+
+## 7. Build toolchain verification
+
+The Android Developers' AGP 9.5.0 release notes specify Gradle 9.6.0, SDK Build Tools 36.0.0, and JDK 17 as the minimum/default compatibility baseline for AGP 9.5.0. The repository's initial pinned versions align with that documented baseline. This confirms version compatibility on paper; it does not prove the current repository compiles or that the GitHub Actions workflow has executed successfully.
+
+Source: https://developer.android.com/build/releases/agp-9-5-0-release-notes
+
 ## Sources consulted
 - ML Kit overview: https://developers.google.com/ml-kit
 - ML Kit Android text recognition: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
