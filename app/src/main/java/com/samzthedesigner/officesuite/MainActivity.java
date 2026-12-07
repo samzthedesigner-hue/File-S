@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
         showPlannedModule(R.id.scannerButton, "Scanner and OCR");
         showPlannedModule(R.id.converterButton, "Conversion tools");
         showPlannedModule(R.id.imagesButton, "Image tools");
-        showPlannedModule(R.id.settingsButton, "Settings");
+        findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
     }
 
     private void openFilePicker() {
