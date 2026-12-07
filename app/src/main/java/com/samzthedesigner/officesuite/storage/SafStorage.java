@@ -55,17 +55,26 @@ public final class SafStorage {
     }
 
     public static void sort(List<StorageEntry> entries, String mode) {
-        Comparator<StorageEntry> comparator;
-        if ("Size".equals(mode)) {
-            comparator = Comparator.comparingLong(StorageEntry::getSize);
-        } else if ("Date".equals(mode)) {
-            comparator = Comparator.comparingLong(StorageEntry::getModified).reversed();
-        } else if ("Type".equals(mode)) {
-            comparator = Comparator.comparing(e -> e.isDirectory() ? "folder" : safe(e.getMimeType()));
-        } else {
-            comparator = Comparator.comparing(StorageEntry::getName, String.CASE_INSENSITIVE_ORDER);
-        }
-        entries.sort(Comparator.comparing(StorageEntry::isDirectory).reversed().thenComparing(comparator));
+        Collections.sort(entries, new Comparator<StorageEntry>() {
+            @Override
+            public int compare(StorageEntry first, StorageEntry second) {
+                if (first.isDirectory() != second.isDirectory()) {
+                    return first.isDirectory() ? -1 : 1;
+                }
+                if ("Size".equals(mode)) {
+                    return Long.compare(first.getSize(), second.getSize());
+                }
+                if ("Date".equals(mode)) {
+                    return Long.compare(second.getModified(), first.getModified());
+                }
+                if ("Type".equals(mode)) {
+                    String firstType = first.isDirectory() ? "folder" : safe(first.getMimeType());
+                    String secondType = second.isDirectory() ? "folder" : safe(second.getMimeType());
+                    return firstType.compareToIgnoreCase(secondType);
+                }
+                return first.getName().compareToIgnoreCase(second.getName());
+            }
+        });
     }
 
     private static String safe(String value) { return value == null ? "" : value; }
