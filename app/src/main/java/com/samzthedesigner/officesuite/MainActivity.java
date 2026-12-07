@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, FileManagerActivity.class)));
         showPlannedModule(R.id.scannerButton, "Scanner and OCR");
         showPlannedModule(R.id.converterButton, "Conversion tools");
-        showPlannedModule(R.id.imagesButton, "Image tools");
+        findViewById(R.id.imagesButton).setOnClickListener(v -> startActivity(new Intent(this, ImageToolsActivity.class)));
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
     }
 
