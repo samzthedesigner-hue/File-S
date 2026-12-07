@@ -35,12 +35,12 @@ This document separates code that has been committed from features that have bee
 | Rename item | Implemented, unverified on device | Provider-dependent |
 | Delete item | Implemented, unverified on device | Confirmation shown; provider-dependent |
 | Open file in another installed app | Implemented, unverified on device | Uses ACTION_VIEW and URI grant |
-| Search current folder | Implemented, unverified on device | In-memory name filter |
+| Search current folder | Implemented, unverified on device | In-memory name filter |\n| Sort by name, size, date, type | Implemented, unverified on device | Local sorting; folders remain grouped first |
 | Sort by name, size, date, type | Implemented, unverified on device | Sorting is performed locally |
-| Copy file/folder | Implemented, unverified on device | Uses provider-native copy when supported, stream-copy fallback otherwise |
+| Copy file/folder | Implemented, unverified on device | Uses provider-native copy when supported, stream-copy fallback otherwise |\n| Multi-select and bulk delete | Implemented, unverified on device | Selection mode and confirmed bulk deletion |
 | Cut/move file/folder | Implemented, unverified on device | Uses provider-native move when supported, copy/delete fallback otherwise |
 | Background directory listing and copy/move | Implemented, unverified on device | Single background executor; progress dialog for paste |
-| Multi-select and bulk operations | Not implemented | Remains required |
+| Multi-select copy/move | Not implemented | Current copy/move clipboard handles one item at a time |
 | File details/properties | Not implemented | Remains required |
 | Recent files and favourites | Not implemented | Remains required |
 | Duplicate detection and storage analysis | Not implemented | Remains required |
