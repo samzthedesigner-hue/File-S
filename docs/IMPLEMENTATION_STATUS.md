@@ -61,7 +61,7 @@ This document separates code that has been committed from features that have bee
 
 ## Next work
 
-1. Add multi-selection and safe bulk operations.
+1. Add multi-select copy/move and bulk-operation safeguards.
 2. Add file details, recent items, favourites, and improved empty/error states.
 3. Add archive handling after library and licence review.
 4. Verify the CI workflow and obtain the first debug APK.
