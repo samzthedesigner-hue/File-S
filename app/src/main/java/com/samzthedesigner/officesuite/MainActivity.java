@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.createSpreadsheetButton).setOnClickListener(v -> startActivity(new Intent(this, SpreadsheetActivity.class)));
         showPlannedModule(R.id.createPresentationButton, "Presentation editor");
         findViewById(R.id.openFileButton).setOnClickListener(v -> openFilePicker());
-        showPlannedModule(R.id.pdfToolsButton, "PDF workspace");
+        findViewById(R.id.pdfToolsButton).setOnClickListener(v -> startActivity(new Intent(this, PdfViewerActivity.class)));
         findViewById(R.id.fileManagerButton).setOnClickListener(v ->
                 startActivity(new Intent(this, FileManagerActivity.class)));
         showPlannedModule(R.id.scannerButton, "Scanner and OCR");
