@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -42,42 +42,11 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      - name: Build release APK
-        run: gradle --no-daemon assembleRelease
-
-      - name: Sign release APK for CI distribution
-        shell: bash
-        run: |
-          set -euo pipefail
-          KEYSTORE="$RUNNER_TEMP/ci-release.jks"
-          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass "temporary-ci-password" -keypass "temporary-ci-password" -alias ci-release -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI Release, OU=Build, O=File-S, L=Unknown, S=Unknown, C=US"
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:temporary-ci-password --key-pass pass:temporary-ci-password --out app/build/outputs/apk/release/File-S-release.apk "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/File-S-release.apk
-          sha256sum app/build/outputs/apk/release/File-S-release.apk
+      - name: Compile debug application
+        run: gradle --no-daemon assembleDebug
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: office-suite-release-apk
-          path: app/build/outputs/apk/release/File-S-release.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.0
-          name: File-S v0.1.0
-          body: |
-            Installable Android release APK for File-S.
-
-            Download File-S-release.apk below and install it on an Android device. The app is designed to run offline.
-          draft: false
-          prerelease: false
-          files: app/build/outputs/apk/release/File-S-release.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify debug APK exists
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
