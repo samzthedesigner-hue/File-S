@@ -10,6 +10,7 @@
         <activity android:name=".DocumentEditorActivity" android:exported="false" />
         <activity android:name=".SpreadsheetActivity" android:exported="false" />
         <activity android:name=".ImageToolsActivity" android:exported="false" />
+        <activity android:name=".PdfViewerActivity" android:exported="false" />
         <activity android:name=".FileManagerActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
