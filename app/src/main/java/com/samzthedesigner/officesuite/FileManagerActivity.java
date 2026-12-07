@@ -450,13 +450,13 @@ public class FileManagerActivity extends Activity {
         List<String> recent = new ArrayList<>();
         String stored = preferences.getString(KEY_RECENTS, "");
         if (!stored.isEmpty()) {
-            for (String value : stored.split("\\n")) if (!value.isEmpty()) recent.add(value);
+            for (String value : stored.split("\n")) if (!value.isEmpty()) recent.add(value);
         }
         String key = uri.toString();
         recent.remove(key);
         recent.add(0, key);
         while (recent.size() > 30) recent.remove(recent.size() - 1);
-        preferences.edit().putString(KEY_RECENTS, android.text.TextUtils.join("\\n", recent)).apply();
+        preferences.edit().putString(KEY_RECENTS, android.text.TextUtils.join("\n", recent)).apply();
     }
 
     private void showSavedLocations(boolean favourites) {
