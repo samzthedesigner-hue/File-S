@@ -21,6 +21,20 @@
         android:text="Choose a folder to browse"
         android:textSize="13sp" />
 
+    <EditText
+        android:id="@+id/searchFiles"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="Search this folder"
+        android:singleLine="true"
+        android:inputType="text" />
+
+    <Spinner
+        android:id="@+id/sortSpinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -44,6 +58,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="New folder" />
+
+        <Button
+            android:id="@+id/pasteButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Paste" />
     </LinearLayout>
 
     <ScrollView
