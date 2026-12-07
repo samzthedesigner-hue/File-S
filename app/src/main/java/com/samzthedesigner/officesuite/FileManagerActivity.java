@@ -2,9 +2,12 @@ package com.samzthedesigner.officesuite;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.text.Editable;
 import android.text.InputType;
@@ -25,6 +28,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class FileManagerActivity extends Activity {
     private static final int REQUEST_TREE = 4101;
@@ -41,6 +46,8 @@ public class FileManagerActivity extends Activity {
     private EditText searchFiles;
     private Spinner sortSpinner;
     private List<StorageEntry> currentEntries = new ArrayList<>();
+    private final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -206,75 +213,57 @@ public class FileManagerActivity extends Activity {
             showError("Copy or cut an item first.");
             return;
         }
+        final Uri source = clipboardUri;
+        final Uri destination = currentUri;
+        final boolean move = clipboardMove;
         try {
-            String sourceId = DocumentsContract.getDocumentId(clipboardUri);
-            String destinationId = DocumentsContract.getDocumentId(currentUri);
+            String sourceId = DocumentsContract.getDocumentId(source);
+            String destinationId = DocumentsContract.getDocumentId(destination);
             if (sourceId.equals(destinationId)) {
                 showError("The source and destination are the same folder.");
                 return;
             }
-            SafStorage.copy(this, treeUri, clipboardUri, treeUri, currentUri, clipboardMove);
-            clipboardUri = null;
-            clipboardMove = false;
-            loadFolder();
-            Toast.makeText(this, "Paste completed.", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            showError("Paste failed: " + (e.getMessage() == null ? "storage provider error" : e.getMessage()));
-            loadFolder();
+            showError("Could not validate the selected destination.");
+            return;
         }
+
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage(move ? "Moving item…" : "Copying item…");
+        progress.setCancelable(false);
+        progress.show();
+        findViewById(R.id.pasteButton).setEnabled(false);
+
+        fileExecutor.execute(() -> {
+            Exception failure = null;
+            try {
+                SafStorage.copy(this, treeUri, source, treeUri, destination, move);
+            } catch (Exception e) {
+                failure = e;
+            }
+            final Exception result = failure;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                progress.dismiss();
+                findViewById(R.id.pasteButton).setEnabled(true);
+                if (result == null) {
+                    clipboardUri = null;
+                    clipboardMove = false;
+                    loadFolder();
+                    Toast.makeText(this, move ? "Move completed." : "Copy completed.",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    showError("Paste failed: " + (result.getMessage() == null
+                            ? "storage provider error" : result.getMessage()));
+                    loadFolder();
+                }
+            });
+        });
     }
 
-    private void promptRename(StorageEntry entry) {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setText(entry.getName());
-        new AlertDialog.Builder(this).setTitle("Rename").setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) return;
-                    try { SafStorage.rename(this, entry.getUri(), name); loadFolder(); }
-                    catch (Exception e) { showError("Could not rename this item."); }
-                }).show();
+    @Override
+    protected void onDestroy() {
+        fileExecutor.shutdownNow();
+        super.onDestroy();
     }
 
-    private void confirmDelete(StorageEntry entry) {
-        new AlertDialog.Builder(this).setTitle("Delete item?")
-                .setMessage("Delete " + entry.getName() + "? This may not be reversible.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete", (dialog, which) -> {
-                    try {
-                        if (!SafStorage.delete(this, entry.getUri()))
-                            showError("The storage provider did not delete the item.");
-                        loadFolder();
-                    } catch (Exception e) { showError("Could not delete this item."); }
-                }).show();
-    }
-
-    private void promptNewFolder() {
-        if (currentUri == null) { showError("Choose a folder first."); return; }
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("Folder name");
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        new AlertDialog.Builder(this).setTitle("Create folder").setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Create", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) return;
-                    try { SafStorage.createFolder(this, treeUri, currentUri, name); loadFolder(); }
-                    catch (Exception e) { showError("Could not create the folder."); }
-                }).show();
-    }
-
-    private void goUp() {
-        if (!parents.isEmpty()) {
-            currentUri = parents.pop();
-            loadFolder();
-        } else finish();
-    }
-
-    private void showError(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    }
-}
