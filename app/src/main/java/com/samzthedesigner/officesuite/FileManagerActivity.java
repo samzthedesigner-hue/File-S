@@ -385,9 +385,20 @@ public class FileManagerActivity extends Activity {
         });
     }
 
+    private boolean isCurrentFolderInside(String sourceId, String destinationId) {
+        if (sourceId.equals(destinationId)) return true;
+        for (Uri ancestor : parents) {
+            try {
+                if (sourceId.equals(DocumentsContract.getDocumentId(ancestor))) return true;
+            } catch (Exception ignored) { }
+        }
+        return false;
+    }
+
     @Override
     protected void onDestroy() {
+        folderLoadGeneration++;
         fileExecutor.shutdownNow();
         super.onDestroy();
     }
-
+}
