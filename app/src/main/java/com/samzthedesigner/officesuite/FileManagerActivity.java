@@ -287,6 +287,95 @@ public class FileManagerActivity extends Activity {
                 }).show();
     }
 
+
+    private void goUp() {
+        if (parents.isEmpty()) {
+            Toast.makeText(this, "Already at the selected folder.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        currentUri = parents.pop();
+        loadFolder();
+    }
+
+    private void promptNewFolder() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Folder name");
+        new AlertDialog.Builder(this).setTitle("Create folder").setView(input)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Create", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (!isValidName(name)) { showError("Enter a valid folder name."); return; }
+                    Uri parent = currentUri;
+                    fileExecutor.execute(() -> {
+                        Exception failure = null;
+                        try { SafStorage.createFolder(this, treeUri, parent, name); }
+                        catch (Exception e) { failure = e; }
+                        final Exception result = failure;
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            if (result == null) loadFolder();
+                            else showError("Could not create folder: " + result.getMessage());
+                        });
+                    });
+                }).show();
+    }
+
+    private void promptRename(StorageEntry entry) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(entry.getName());
+        input.setSelection(input.length());
+        new AlertDialog.Builder(this).setTitle("Rename").setView(input)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (!isValidName(name)) { showError("Enter a valid name."); return; }
+                    fileExecutor.execute(() -> {
+                        Exception failure = null;
+                        try {
+                            if (!SafStorage.rename(this, entry.getUri(), name))
+                                throw new IllegalStateException("Storage provider refused the rename.");
+                        } catch (Exception e) { failure = e; }
+                        final Exception result = failure;
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            if (result == null) loadFolder();
+                            else showError("Rename failed: " + result.getMessage());
+                        });
+                    });
+                }).show();
+    }
+
+    private boolean isValidName(String name) {
+        return name != null && !name.trim().isEmpty() && !name.equals(".")
+                && !name.equals("..") && !name.contains("/") && !name.contains("\\");
+    }
+
+    private void confirmDelete(StorageEntry entry) {
+        new AlertDialog.Builder(this).setTitle("Delete item?")
+                .setMessage("Delete \"" + entry.getName() + "\"? This may not be reversible.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> fileExecutor.execute(() -> {
+                    Exception failure = null;
+                    try {
+                        if (!SafStorage.delete(this, entry.getUri()))
+                            throw new IllegalStateException("Storage provider refused deletion.");
+                    } catch (Exception e) { failure = e; }
+                    final Exception result = failure;
+                    mainHandler.post(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (result == null) loadFolder();
+                        else showError("Delete failed: " + result.getMessage());
+                    });
+                })).show();
+    }
+
+    private void showError(String message) {
+        Toast.makeText(this, message == null ? "Operation failed." : message,
+                Toast.LENGTH_LONG).show();
+    }
+
     private String formatSize(long bytes) {
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return String.format(Locale.getDefault(), "%.1f KB", bytes / 1024.0);
