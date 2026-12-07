@@ -30,8 +30,7 @@ public final class SafStorage {
         };
 
         List<StorageEntry> entries = new ArrayList<>();
-        try (Cursor cursor = resolver.query(childrenUri, projection, null, null,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME + " COLLATE NOCASE ASC")) {
+        try (Cursor cursor = resolver.query(childrenUri, projection, null, null, null)) {
             if (cursor == null) return entries;
 
             int idIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
