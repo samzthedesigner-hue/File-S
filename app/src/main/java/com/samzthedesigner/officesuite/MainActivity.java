@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
         showPlannedModule(R.id.converterButton, "Conversion tools");
         findViewById(R.id.imagesButton).setOnClickListener(v -> startActivity(new Intent(this, ImageToolsActivity.class)));
         findViewById(R.id.settingsButton).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.archiveButton).setOnClickListener(v -> startActivity(new Intent(this, ArchiveActivity.class)));
     }
 
     private void openFilePicker() {
