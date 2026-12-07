@@ -223,6 +223,10 @@ public class FileManagerActivity extends Activity {
                 showError("The source and destination are the same folder.");
                 return;
             }
+            if (isDirectoryUri(source) && isCurrentFolderInside(sourceId, destinationId)) {
+                showError("A folder cannot be copied or moved into itself or one of its subfolders.");
+                return;
+            }
         } catch (Exception e) {
             showError("Could not validate the selected destination.");
             return;
