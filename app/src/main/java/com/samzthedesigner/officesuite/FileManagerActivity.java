@@ -426,7 +426,7 @@ public class FileManagerActivity extends Activity {
                 clipboardParentUri = currentUri;
                 clipboardMove = which == 3;
                 clipboardDirectory = entry.isDirectory();
-                Toast.makeText(this, which == 1 ? "Copied. Navigate to a destination and tap Paste."
+                Toast.makeText(this, which == 2 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
                         Toast.LENGTH_LONG).show();
             } else if (which == 4) promptRename(entry);
@@ -446,20 +446,30 @@ public class FileManagerActivity extends Activity {
     }
 
     private void rememberRecent(Uri uri) {
-        Set<String> recent = new LinkedHashSet<>(getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getStringSet(KEY_RECENTS, new LinkedHashSet<>()));
+        android.content.SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        List<String> recent = new ArrayList<>();
+        String stored = preferences.getString(KEY_RECENTS, "");
+        if (!stored.isEmpty()) {
+            for (String value : stored.split("\\n")) if (!value.isEmpty()) recent.add(value);
+        }
         String key = uri.toString();
         recent.remove(key);
-        recent.add(key);
-        while (recent.size() > 30) recent.remove(recent.iterator().next());
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet(KEY_RECENTS, recent).apply();
+        recent.add(0, key);
+        while (recent.size() > 30) recent.remove(recent.size() - 1);
+        preferences.edit().putString(KEY_RECENTS, android.text.TextUtils.join("\\n", recent)).apply();
     }
 
     private void showSavedLocations(boolean favourites) {
-        Set<String> stored = getSharedPreferences(PREFS, MODE_PRIVATE).getStringSet(
-                favourites ? KEY_FAVOURITES : KEY_RECENTS, new LinkedHashSet<>());
-        List<String> uris = new ArrayList<>(stored);
-        if (!favourites) java.util.Collections.reverse(uris);
+        List<String> uris;
+        if (favourites) {
+            Set<String> stored = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getStringSet(KEY_FAVOURITES, new LinkedHashSet<>());
+            uris = new ArrayList<>(stored);
+        } else {
+            uris = new ArrayList<>();
+            String stored = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_RECENTS, "");
+            if (!stored.isEmpty()) for (String value : stored.split("\\n")) if (!value.isEmpty()) uris.add(value);
+        }
         if (uris.isEmpty()) { showError(favourites ? "No favourites saved yet." : "No recently opened files yet."); return; }
         String[] labels = new String[uris.size()];
         for (int i = 0; i < uris.size(); i++) labels[i] = SafStorage.displayName(this, Uri.parse(uris.get(i)));
