@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         findViewById(R.id.createDocumentButton).setOnClickListener(v ->
                 startActivity(new Intent(this, DocumentEditorActivity.class)));
-        showPlannedModule(R.id.createSpreadsheetButton, "Spreadsheet editor");
+        findViewById(R.id.createSpreadsheetButton).setOnClickListener(v -> startActivity(new Intent(this, SpreadsheetActivity.class)));
         showPlannedModule(R.id.createPresentationButton, "Presentation editor");
         findViewById(R.id.openFileButton).setOnClickListener(v -> openFilePicker());
         showPlannedModule(R.id.pdfToolsButton, "PDF workspace");
