@@ -14,7 +14,7 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.widget.ArrayAdapter;\nimport android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -46,7 +46,7 @@ public class FileManagerActivity extends Activity {
     private EditText searchFiles;
     private Spinner sortSpinner;
     private List<StorageEntry> currentEntries = new ArrayList<>();
-    private int folderLoadGeneration = 0;
+    private int folderLoadGeneration = 0;\n    private boolean selectionMode = false;\n    private final List<Uri> selectedUris = new ArrayList<>();
     private final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -79,7 +79,7 @@ public class FileManagerActivity extends Activity {
         findViewById(R.id.chooseFolderButton).setOnClickListener(v -> chooseFolder());
         findViewById(R.id.upFolderButton).setOnClickListener(v -> goUp());
         findViewById(R.id.newFolderButton).setOnClickListener(v -> promptNewFolder());
-        findViewById(R.id.pasteButton).setOnClickListener(v -> pasteClipboard());
+        findViewById(R.id.pasteButton).setOnClickListener(v -> pasteClipboard());\n        findViewById(R.id.selectModeButton).setOnClickListener(v -> toggleSelectionMode());\n        findViewById(R.id.deleteSelectedButton).setOnClickListener(v -> deleteSelected());\n        updateSelectionControls();
 
         String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_TREE, null);
         if (saved != null) {
@@ -159,26 +159,52 @@ public class FileManagerActivity extends Activity {
         for (StorageEntry entry : currentEntries) {
             if (!entry.getName().toLowerCase(Locale.ROOT).contains(query)) continue;
             shown++;
+            LinearLayout rowContainer = new LinearLayout(this);
+            rowContainer.setOrientation(LinearLayout.HORIZONTAL);
+            rowContainer.setGravity(Gravity.CENTER_VERTICAL);
+
             TextView row = new TextView(this);
             String detail = entry.isDirectory() ? "Folder" : formatSize(entry.getSize());
             row.setText((entry.isDirectory() ? "📁  " : "📄  ") + entry.getName()
-                    + "\n      " + detail);
+                    + "\\n      " + detail);
             row.setTextSize(15);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(14, 14, 14, 14);
             row.setBackgroundResource(android.R.drawable.list_selector_background);
             row.setOnClickListener(v -> {
-                if (entry.isDirectory()) {
+                if (selectionMode) {
+                    toggleSelected(entry.getUri());
+                } else if (entry.isDirectory()) {
                     parents.push(currentUri);
                     currentUri = entry.getUri();
                     loadFolder();
                 } else openEntry(entry);
             });
             row.setOnLongClickListener(v -> {
-                showEntryActions(entry);
+                if (selectionMode) toggleSelected(entry.getUri());
+                else {
+                    selectionMode = true;
+                    selectedUris.clear();
+                    selectedUris.add(entry.getUri());
+                    updateSelectionControls();
+                    renderEntries();
+                }
                 return true;
             });
-            fileList.addView(row);
+
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            rowContainer.addView(row, rowParams);
+            CheckBox checkBox = new CheckBox(this);
+            checkBox.setChecked(selectedUris.contains(entry.getUri()));
+            checkBox.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
+            checkBox.setOnCheckedChangeListener((button, checked) -> {
+                if (checked && !selectedUris.contains(entry.getUri())) selectedUris.add(entry.getUri());
+                else if (!checked) selectedUris.remove(entry.getUri());
+                updateSelectionControls();
+            });
+            rowContainer.addView(checkBox);
+            fileList.addView(rowContainer);
             View divider = new View(this);
             divider.setBackgroundColor(0xFFE2E5E9);
             fileList.addView(divider, new LinearLayout.LayoutParams(
@@ -191,6 +217,72 @@ public class FileManagerActivity extends Activity {
             empty.setPadding(12, 24, 12, 24);
             fileList.addView(empty);
         }
+    }
+
+    private void toggleSelectionMode() {
+        selectionMode = !selectionMode;
+        if (!selectionMode) selectedUris.clear();
+        updateSelectionControls();
+        renderEntries();
+    }
+
+    private void toggleSelected(Uri uri) {
+        if (selectedUris.contains(uri)) selectedUris.remove(uri);
+        else selectedUris.add(uri);
+        updateSelectionControls();
+        renderEntries();
+    }
+
+    private void updateSelectionControls() {
+        if (findViewById(R.id.selectModeButton) == null) return;
+        ((android.widget.Button) findViewById(R.id.selectModeButton))
+                .setText(selectionMode ? "Cancel" : "Select");
+        findViewById(R.id.deleteSelectedButton).setEnabled(!selectedUris.isEmpty());
+        ((android.widget.Button) findViewById(R.id.deleteSelectedButton))
+                .setText("Delete (" + selectedUris.size() + ")");
+    }
+
+    private void deleteSelected() {
+        if (selectedUris.isEmpty()) {
+            showError("Select at least one item.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Delete selected items?")
+                .setMessage("Delete " + selectedUris.size() + " selected item(s)? This may not be reversible.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    List<Uri> targets = new ArrayList<>(selectedUris);
+                    ProgressDialog progress = new ProgressDialog(this);
+                    progress.setMessage("Deleting selected items…");
+                    progress.setCancelable(false);
+                    progress.show();
+                    findViewById(R.id.deleteSelectedButton).setEnabled(false);
+                    fileExecutor.execute(() -> {
+                        int deleted = 0;
+                        int failed = 0;
+                        for (Uri uri : targets) {
+                            try {
+                                if (SafStorage.delete(this, uri)) deleted++;
+                                else failed++;
+                            } catch (Exception e) {
+                                failed++;
+                            }
+                        }
+                        final int deletedCount = deleted;
+                        final int failedCount = failed;
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            progress.dismiss();
+                            selectedUris.clear();
+                            selectionMode = false;
+                            updateSelectionControls();
+                            loadFolder();
+                            Toast.makeText(this, "Deleted: " + deletedCount + ", failed: "
+                                    + failedCount, Toast.LENGTH_LONG).show();
+                        });
+                    });
+                }).show();
     }
 
     private String formatSize(long bytes) {
