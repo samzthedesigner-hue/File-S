@@ -39,7 +39,7 @@ public class FileManagerActivity extends Activity {
     private Uri treeUri;
     private Uri currentUri;
     private Uri clipboardUri;
-    private boolean clipboardMove;
+    private boolean clipboardMove;\n    private boolean clipboardDirectory;
     private final ArrayDeque<Uri> parents = new ArrayDeque<>();
     private LinearLayout fileList;
     private TextView currentFolder;
@@ -199,7 +199,7 @@ public class FileManagerActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(entry.getName()).setItems(actions, (dialog, which) -> {
             if (which == 0 || which == 1) {
                 clipboardUri = entry.getUri();
-                clipboardMove = which == 1;
+                clipboardMove = which == 1;\n                clipboardDirectory = entry.isDirectory();
                 Toast.makeText(this, which == 0 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
                         Toast.LENGTH_LONG).show();
@@ -223,7 +223,7 @@ public class FileManagerActivity extends Activity {
                 showError("The source and destination are the same folder.");
                 return;
             }
-            if (isDirectoryUri(source) && isCurrentFolderInside(sourceId, destinationId)) {
+            if (clipboardDirectory && isCurrentFolderInside(sourceId, destinationId)) {
                 showError("A folder cannot be copied or moved into itself or one of its subfolders.");
                 return;
             }
@@ -252,7 +252,7 @@ public class FileManagerActivity extends Activity {
                 findViewById(R.id.pasteButton).setEnabled(true);
                 if (result == null) {
                     clipboardUri = null;
-                    clipboardMove = false;
+                    clipboardMove = false;\n                    clipboardDirectory = false;
                     loadFolder();
                     Toast.makeText(this, move ? "Move completed." : "Copy completed.",
                             Toast.LENGTH_SHORT).show();
