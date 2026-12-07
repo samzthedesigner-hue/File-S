@@ -46,6 +46,7 @@ public class FileManagerActivity extends Activity {
     private EditText searchFiles;
     private Spinner sortSpinner;
     private List<StorageEntry> currentEntries = new ArrayList<>();
+    private int folderLoadGeneration = 0;
     private final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -125,10 +126,25 @@ public class FileManagerActivity extends Activity {
 
     private void loadFolder() {
         if (treeUri == null || currentUri == null) return;
-        currentFolder.setText(SafStorage.displayName(this, currentUri));
+        final Uri requestedTree = treeUri;
+        final Uri requestedFolder = currentUri;
+        final int generation = ++folderLoadGeneration;
+        currentFolder.setText(SafStorage.displayName(this, requestedFolder));
         searchFiles.setText("");
-        currentEntries = SafStorage.listChildren(this, treeUri, currentUri);
-        renderEntries();
+        fileList.removeAllViews();
+        TextView loading = new TextView(this);
+        loading.setText("Loading folder…");
+        loading.setPadding(12, 24, 12, 24);
+        fileList.addView(loading);
+
+        fileExecutor.execute(() -> {
+            List<StorageEntry> loaded = SafStorage.listChildren(this, requestedTree, requestedFolder);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed() || generation != folderLoadGeneration) return;
+                currentEntries = loaded;
+                renderEntries();
+            });
+        });
     }
 
     private void renderEntries() {
