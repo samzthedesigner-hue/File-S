@@ -190,13 +190,7 @@ public class FileManagerActivity extends Activity {
             });
             row.setOnLongClickListener(v -> {
                 if (selectionMode) toggleSelected(entry.getUri());
-                else {
-                    selectionMode = true;
-                    selectedUris.clear();
-                    selectedUris.add(entry.getUri());
-                    updateSelectionControls();
-                    renderEntries();
-                }
+                else showEntryActions(entry);
                 return true;
             });
 
@@ -310,18 +304,35 @@ public class FileManagerActivity extends Activity {
         catch (Exception e) { showError("No installed application can open this file."); }
     }
 
+    private void showEntryDetails(StorageEntry entry) {
+        String type = entry.isDirectory() ? "Folder"
+                : (entry.getMimeType() == null ? "Unknown" : entry.getMimeType());
+        String modified = entry.getModified() > 0
+                ? java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(entry.getModified()))
+                : "Not provided by storage provider";
+        String details = "Name: " + entry.getName()
+                + "\nType: " + type
+                + "\nSize: " + (entry.isDirectory() ? "—" : formatSize(entry.getSize()))
+                + "\nModified: " + modified
+                + "\nLocation: " + currentFolder.getText()
+                + "\nURI: " + entry.getUri();
+        new AlertDialog.Builder(this).setTitle("Item details")
+                .setMessage(details).setPositiveButton("Close", null).show();
+    }
+
     private void showEntryActions(StorageEntry entry) {
-        String[] actions = {"Copy", "Cut / Move", "Rename", "Delete"};
+        String[] actions = {"Details", "Copy", "Cut / Move", "Rename", "Delete"};
         new AlertDialog.Builder(this).setTitle(entry.getName()).setItems(actions, (dialog, which) -> {
-            if (which == 0 || which == 1) {
+            if (which == 0) showEntryDetails(entry);
+            else if (which == 1 || which == 2) {
                 clipboardUri = entry.getUri();
                 clipboardParentUri = currentUri;
-                clipboardMove = which == 1;
+                clipboardMove = which == 2;
                 clipboardDirectory = entry.isDirectory();
-                Toast.makeText(this, which == 0 ? "Copied. Navigate to a destination and tap Paste."
+                Toast.makeText(this, which == 1 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
                         Toast.LENGTH_LONG).show();
-            } else if (which == 2) promptRename(entry);
+            } else if (which == 3) promptRename(entry);
             else confirmDelete(entry);
         }).show();
     }
