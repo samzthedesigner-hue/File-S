@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -66,3 +66,18 @@ jobs:
           path: app/build/outputs/apk/release/File-S-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: File-S v0.1.0
+          body: |
+            Installable Android release APK for File-S.
+
+            Download File-S-release.apk below and install it on an Android device. The app is designed to run offline.
+          draft: false
+          prerelease: false
+          files: app/build/outputs/apk/release/File-S-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
