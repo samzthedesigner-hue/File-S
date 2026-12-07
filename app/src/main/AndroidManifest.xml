@@ -6,6 +6,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".DocumentEditorActivity" android:exported="false" />
         <activity android:name=".FileManagerActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
