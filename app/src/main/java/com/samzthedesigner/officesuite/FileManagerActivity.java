@@ -14,7 +14,8 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;\nimport android.widget.CheckBox;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -38,15 +39,19 @@ public class FileManagerActivity extends Activity {
 
     private Uri treeUri;
     private Uri currentUri;
-    private Uri clipboardUri;\n    private Uri clipboardParentUri;
-    private boolean clipboardMove;\n    private boolean clipboardDirectory;
+    private Uri clipboardUri;
+    private Uri clipboardParentUri;
+    private boolean clipboardMove;
+    private boolean clipboardDirectory;
     private final ArrayDeque<Uri> parents = new ArrayDeque<>();
     private LinearLayout fileList;
     private TextView currentFolder;
     private EditText searchFiles;
     private Spinner sortSpinner;
     private List<StorageEntry> currentEntries = new ArrayList<>();
-    private int folderLoadGeneration = 0;\n    private boolean selectionMode = false;\n    private final List<Uri> selectedUris = new ArrayList<>();
+    private int folderLoadGeneration = 0;
+    private boolean selectionMode = false;
+    private final List<Uri> selectedUris = new ArrayList<>();
     private final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -79,7 +84,10 @@ public class FileManagerActivity extends Activity {
         findViewById(R.id.chooseFolderButton).setOnClickListener(v -> chooseFolder());
         findViewById(R.id.upFolderButton).setOnClickListener(v -> goUp());
         findViewById(R.id.newFolderButton).setOnClickListener(v -> promptNewFolder());
-        findViewById(R.id.pasteButton).setOnClickListener(v -> pasteClipboard());\n        findViewById(R.id.selectModeButton).setOnClickListener(v -> toggleSelectionMode());\n        findViewById(R.id.deleteSelectedButton).setOnClickListener(v -> deleteSelected());\n        updateSelectionControls();
+        findViewById(R.id.pasteButton).setOnClickListener(v -> pasteClipboard());
+        findViewById(R.id.selectModeButton).setOnClickListener(v -> toggleSelectionMode());
+        findViewById(R.id.deleteSelectedButton).setOnClickListener(v -> deleteSelected());
+        updateSelectionControls();
 
         String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_TREE, null);
         if (saved != null) {
@@ -306,8 +314,10 @@ public class FileManagerActivity extends Activity {
         String[] actions = {"Copy", "Cut / Move", "Rename", "Delete"};
         new AlertDialog.Builder(this).setTitle(entry.getName()).setItems(actions, (dialog, which) -> {
             if (which == 0 || which == 1) {
-                clipboardUri = entry.getUri();\n                clipboardParentUri = currentUri;
-                clipboardMove = which == 1;\n                clipboardDirectory = entry.isDirectory();
+                clipboardUri = entry.getUri();
+                clipboardParentUri = currentUri;
+                clipboardMove = which == 1;
+                clipboardDirectory = entry.isDirectory();
                 Toast.makeText(this, which == 0 ? "Copied. Navigate to a destination and tap Paste."
                         : "Ready to move. Navigate to a destination and tap Paste.",
                         Toast.LENGTH_LONG).show();
@@ -359,8 +369,10 @@ public class FileManagerActivity extends Activity {
                 progress.dismiss();
                 findViewById(R.id.pasteButton).setEnabled(true);
                 if (result == null) {
-                    clipboardUri = null;\n                    clipboardParentUri = null;
-                    clipboardMove = false;\n                    clipboardDirectory = false;
+                    clipboardUri = null;
+                    clipboardParentUri = null;
+                    clipboardMove = false;
+                    clipboardDirectory = false;
                     loadFolder();
                     Toast.makeText(this, move ? "Move completed." : "Copy completed.",
                             Toast.LENGTH_SHORT).show();
