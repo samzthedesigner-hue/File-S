@@ -11,8 +11,8 @@ This document separates code that has been committed from features that have bee
 | Android Java/XML project | Committed | Initial native Android application structure |
 | Gradle configuration | Committed | AGP 9.5.0, Gradle 9.6.0, Java 17, compile SDK 36 |
 | GitHub Actions CI workflow | Committed | Debug APK build and unit-test tasks configured |
-| Successful CI run | Not verified | GitHub connector has returned no workflow runs for the checked push commits |
-| Installable APK | Not verified | Do not distribute until a successful build is available |
+| Successful CI run | Verified by GitHub Actions | Run #39, commit `6dcd17c43738b3c98b0c2f295af81b86b48f0ea0`; all build and test steps succeeded |
+| Debug APK artifact | Built and uploaded | Artifact `office-suite-debug-apk`, 900,473 bytes; expires 2026-12-21; SHA-256 `6a64e1f73f013bafe5f560bce15109536064fe358ce6dbf7c92298be572e1f48` |
 | Release signing | Not configured | Requires owner-provided signing credentials stored as GitHub secrets |
 
 ## Home screen and navigation
@@ -42,7 +42,7 @@ This document separates code that has been committed from features that have bee
 | Cut/move file/folder | Implemented, unverified on device | Uses provider-native move when supported, copy/delete fallback otherwise |
 | Background directory listing and copy/move | Implemented, unverified on device | Single background executor; progress dialog for paste |
 | Multi-select copy/move | Not implemented | Current copy/move clipboard handles one item at a time |
-| File details/properties | Not implemented | Remains required |
+| File details/properties | Implemented in code, unverified on device | Name, type, size, modified date, location and URI shown in item action sheet |
 | Recent files and favourites | Not implemented | Remains required |
 | Duplicate detection and storage analysis | Not implemented | Remains required |
 | Recycle bin and recovery | Not implemented | Provider/platform limitations need design |
