@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 
@@ -93,15 +94,38 @@ public final class SafStorage {
         return DocumentsContract.deleteDocument(context.getContentResolver(), documentUri);
     }
 
-    public static Uri copy(Context context, Uri sourceTree, Uri sourceUri,
+    public static Uri copy(Context context, Uri sourceTree, Uri sourceUri, Uri sourceParent,
                            Uri destinationTree, Uri destinationDirectory, boolean move) throws Exception {
-        Uri copied = copyRecursive(context, sourceTree, sourceUri, destinationTree, destinationDirectory);
-        if (move && copied != null) {
-            if (!delete(context, sourceUri)) {
-                throw new IllegalStateException("The copy was created, but the original could not be removed. Both copies may now exist.");
+        if (Build.VERSION.SDK_INT >= 24) {
+            int flags = queryDocumentFlags(context, sourceUri);
+            ContentResolver resolver = context.getContentResolver();
+            if (move && (flags & DocumentsContract.Document.FLAG_SUPPORTS_MOVE) != 0) {
+                Uri moved = DocumentsContract.moveDocument(
+                        resolver, sourceUri, sourceParent, destinationDirectory);
+                if (moved != null) return moved;
+            }
+            if (!move && (flags & DocumentsContract.Document.FLAG_SUPPORTS_COPY) != 0) {
+                Uri copied = DocumentsContract.copyDocument(resolver, sourceUri, destinationDirectory);
+                if (copied != null) return copied;
             }
         }
+
+        Uri copied = copyRecursive(context, sourceTree, sourceUri, destinationTree, destinationDirectory);
+        if (move && copied != null && !delete(context, sourceUri)) {
+            throw new IllegalStateException("The copy was created, but the original could not be removed. Both copies may now exist.");
+        }
         return copied;
+    }
+
+    private static int queryDocumentFlags(Context context, Uri uri) {
+        try (Cursor cursor = context.getContentResolver().query(uri,
+                new String[]{DocumentsContract.Document.COLUMN_FLAGS}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS);
+                if (index >= 0 && !cursor.isNull(index)) return cursor.getInt(index);
+            }
+        } catch (Exception ignored) { }
+        return 0;
     }
 
     private static Uri copyRecursive(Context context, Uri sourceTree, Uri sourceUri,
