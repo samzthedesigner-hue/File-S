@@ -89,7 +89,7 @@ public final class SafStorage {
         Uri copied = copyRecursive(context, sourceTree, sourceUri, destinationTree, destinationDirectory);
         if (move && copied != null) {
             if (!delete(context, sourceUri)) {
-                throw new IllegalStateException("Copied successfully, but the original could not be removed.");
+                throw new IllegalStateException("The copy was created, but the original could not be removed. Both copies may now exist.");
             }
         }
         return copied;
@@ -103,10 +103,16 @@ public final class SafStorage {
             Uri newDirectory = DocumentsContract.createDocument(context.getContentResolver(),
                     destinationDirectory, DocumentsContract.Document.MIME_TYPE_DIR, name);
             if (newDirectory == null) throw new IllegalStateException("Could not create destination folder.");
-            for (StorageEntry child : listChildren(context, sourceTree, sourceUri)) {
-                copyRecursive(context, sourceTree, child.getUri(), destinationTree, newDirectory);
+            try {
+                for (StorageEntry child : listChildren(context, sourceTree, sourceUri)) {
+                    copyRecursive(context, sourceTree, child.getUri(), destinationTree, newDirectory);
+                }
+                return newDirectory;
+            } catch (Exception e) {
+                try { DocumentsContract.deleteDocument(context.getContentResolver(), newDirectory); }
+                catch (Exception ignored) { }
+                throw e;
             }
-            return newDirectory;
         }
 
         Uri destination = DocumentsContract.createDocument(context.getContentResolver(),
